@@ -21,8 +21,8 @@ def TopDeck_gg():
 		"leagues": False,
 		"columns": ["name", "id", "decklist", "wins", "draws", "losses"],  # standings per event
 		"rounds": True,
-		"tables": ["table", "players", "winner", "winner_id", "status"],  # per match/pods
-		"players": ["name", "id"]  # per player per pod
+		"tables": ["table", "players", "winner", "winner_id", "status"],  # per match per round
+		"players": ["name", "id"]  # per player per match
 	}
 
 	req = Request(url, json.dumps(body).encode("utf-8"), headers, method="method")
@@ -32,3 +32,4 @@ def TopDeck_gg():
 			raise RuntimeError(f"(({status}) {method} request to {url} returned a non-200 (OK) status")
 		# res.headers.get(...) or dict(res.getheaders())
 		body = json.loads(res.read().decode("utf-8"))
+
