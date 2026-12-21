@@ -3,4 +3,6 @@ name = "The Unofficial Commander Bracket Tier List for MTG"
 version = "0.0.0"
 dependencies = [
     "tzdata",
+    "dateutil",
+    "tqdm"
 ]
