@@ -1,11 +1,12 @@
 import csv
-import os
 import json
+import os
 from argparse import ArgumentParser
 from collections import defaultdict
 from collections.abc import Mapping
 from datetime import datetime
 from dateutil import parser as dateutil_parser  # pip install python-dateutil
+from hashlib import blake2b
 from math import log2, inf
 from pathlib import Path
 from tqdm import tqdm
@@ -20,10 +21,11 @@ def parse_datetime(timestr, args):
 	return datetime
 
 # TopDeck.gg API: https://topdeck.gg/docs/tournaments-v2
-def fetch_TopDeck_gg(start: datetime, end: datetime, API_KEY: str|None = None):
+def fetch_TopDeck_gg(start: datetime, end: datetime, API_KEY: str|None = None, cache = Path(".") / "cache" / "TopDeck_gg"):
 	if API_KEY is None:
 		API_KEY = os.environ["TOPDECK_GG_API_KEY"]
-	
+
+	# Build request
 	method = "POST"
 	url = "https://topdeck.gg/api/v2/tournaments"
 	headers = {
@@ -44,6 +46,23 @@ def fetch_TopDeck_gg(start: datetime, end: datetime, API_KEY: str|None = None):
 		"players": ["id"]  # per player per match
 	}
 
+	# Check cache first
+	key = {
+		"method": method,
+		"url": url,
+		"headers": { k: v for k, v in headers.items() if k != "Authorizationvv" },  # sensitive
+		"body": body
+	}
+	hash = blake2b(json.dumps(key, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+	cache_file = cache / f"{hash}.json"
+	bucket = []
+	if cache_file.exists():
+		bucket = json.loads(cache_file.read_text(encoding="utf-8"))
+		for cached in bucket:
+			if cached["key"] == key:
+				return cached["value"]
+	
+	# Make an API call.
 	req = Request(url, json.dumps(body).encode("utf-8"), headers, method=method)
 	try:
 		with urlopen(req) as res:
@@ -51,7 +70,14 @@ def fetch_TopDeck_gg(start: datetime, end: datetime, API_KEY: str|None = None):
 			if status != 200:
 				raise RuntimeError(f"HTTP {status} returned from {method} {url}")
 			# res.headers.get(...) or dict(res.getheaders())
-			return json.loads(res.read().decode("utf-8"))
+			value = json.loads(res.read().decode("utf-8"))
+			bucket.append({ "key": key, "value": value })
+			# write to temp file then rename so cache update is atomic
+			tmp_file = cache_file.with_suffix(".tmp")
+			with open(tmp_file, "w", encoding="utf-8") as file:
+				json.dump(bucket, file, separators=(",", ":"), ensure_ascii=False)
+			tmp_file.replace(cache_file)
+			return value
 	except HTTPError as err:
 		error_body = err.read().decode("utf-8", errors="replace")
 		raise RuntimeError(f"HTTP {err.code} error: {error_body}") from err
@@ -71,19 +97,20 @@ def write_tally(out: Path, tally: Mapping, total: int):
 			else:            expected = -1 / (3 * log2(1 - freq))
 			writer.writerow([card, count, freq, expected])
 
-ROUNDS = "rounds"
-TABLES = "tables"
-TABLE = "table"
-STATUS = "status"
-COMPLETED = "Completed"
-BYES = "Byes"
-PLAYERS = "players"
-ID = "id"
-DECKLIST = "decklist"
-DECK_OBJ = "deckObj"
-STANDINGS = "standings"
-COMMANDERS = "Commanders"
-MAINBOARD = "Mainboard"
+TID = "TID"               # Tournament ID
+ROUNDS = "rounds"         # per Tournament property
+TABLES = "tables"         # per ROUNDS property
+TABLE = "table"           # per TABLE property, e.g. BYES
+STATUS = "status"         # per TABLE property, e.g. COMPLETED
+BYES = "Byes"             # TABLE.TABLE value
+COMPLETED = "Completed"   # TABLE.STATUS value
+PLAYERS = "players"       # per TABLE property
+ID = "id"                 # per PLAYER property
+DECKLIST = "decklist"     # per STANDINGS property
+DECK_OBJ = "deckObj"      # per STANDINGS property
+STANDINGS = "standings"   # per Tournament
+COMMANDERS = "Commanders" # per DECK_OBJ property
+MAINBOARD = "Mainboard"   # per DECK_OBJ prperty
 
 if __name__ == "__main__":
 	argp = ArgumentParser(description="Fetch and Save TopDeck.gg data using the official v2 API")
