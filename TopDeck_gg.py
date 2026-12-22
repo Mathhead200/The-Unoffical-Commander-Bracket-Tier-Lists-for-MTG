@@ -48,7 +48,7 @@ def _fetch_TopDeck_gg(start: int, end: int, API_KEY: str|None = None, cache: Pat
 		# "last": 90,
 		"start": start,
 		"end":   end,
-		"participantMin": 8,
+		"participantMin": 16,
 		"leagues": False,
 		"columns": ["id", "decklist"],  # standings per event
 		"rounds": True,
