@@ -1,0 +1,181 @@
+import csv
+import os
+import json
+from argparse import ArgumentParser
+from collections import defaultdict
+from collections.abc import Mapping
+from datetime import datetime
+from dateutil import parser as dateutil_parser  # pip install python-dateutil
+from math import log2, inf
+from pathlib import Path
+from tqdm import tqdm
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo  # pip install tzdata
+
+def parse_datetime(timestr, args):
+	datetime = dateutil_parser.parse(timestr)
+	if datetime.tzinfo is None:
+		datetime = datetime.replace(tzinfo=ZoneInfo(args.timezone))
+	return datetime
+
+# TopDeck.gg API: https://topdeck.gg/docs/tournaments-v2
+def fetch_TopDeck_gg(start: datetime, end: datetime, API_KEY: str|None = None):
+	if API_KEY is None:
+		API_KEY = os.environ["TOPDECK_GG_API_KEY"]
+	
+	method = "POST"
+	url = "https://topdeck.gg/api/v2/tournaments"
+	headers = {
+		"Authorization": API_KEY,
+		"Content-Type": "application/json"
+	}
+	body = {
+		"game": "Magic: The Gathering",
+		"format": "EDH",
+		# "last": 90,
+		"start": int(start.timestamp()),
+		"end":   int(end.timestamp()),
+		"participantMin": 16,
+		"leagues": False,
+		"columns": ["id", "decklist"],  # standings per event
+		"rounds": True,
+		"tables": ["table", "players", "status"],  # per match per round
+		"players": ["id"]  # per player per match
+	}
+
+	req = Request(url, json.dumps(body).encode("utf-8"), headers, method=method)
+	try:
+		with urlopen(req) as res:
+			status = res.status
+			if status != 200:
+				raise RuntimeError(f"HTTP {status} returned from {method} {url}")
+			# res.headers.get(...) or dict(res.getheaders())
+			return json.loads(res.read().decode("utf-8"))
+	except HTTPError as err:
+		error_body = err.read().decode("utf-8", errors="replace")
+		raise RuntimeError(f"HTTP {err.code} error: {error_body}") from err
+
+def write_tally(out: Path, tally: Mapping, total: int):
+	if total == 0:
+		total = 1  # avoid potential divide-by-zero
+	pairs = sorted(tally.items(), key=lambda item: -item[1])
+	with open(out, "w", newline="", encoding="utf-8") as file:
+		writer = csv.writer(file)
+		writer.writerow(["name", "games", "usage", "expected"])
+		for card, count in pairs:
+			freq = count / total  # usage rate
+			# Solve for n: 1 - (1 - f)^(3n) = 0.50  <-- 50% chance we see this card with usage rate freq at least once in an opponents deck within n matchs.
+			if   freq == 0:  expected = inf
+			elif freq == 1:  expected = 0
+			else:            expected = -1 / (3 * log2(1 - freq))
+			writer.writerow([card, count, freq, expected])
+
+ROUNDS = "rounds"
+TABLES = "tables"
+TABLE = "table"
+STATUS = "status"
+COMPLETED = "Completed"
+BYES = "Byes"
+PLAYERS = "players"
+ID = "id"
+DECKLIST = "decklist"
+DECK_OBJ = "deckObj"
+STANDINGS = "standings"
+COMMANDERS = "Commanders"
+MAINBOARD = "Mainboard"
+
+if __name__ == "__main__":
+	argp = ArgumentParser(description="Fetch and Save TopDeck.gg data using the official v2 API")
+	argp.add_argument("-s", "--start", required=True, type=str, help="Start date (and time).")
+	argp.add_argument("-e", "--end", required=True, type=str, help="End date (and time).")
+	argp.add_argument("-z", "--timezone", type=str, default="America/Los_Angeles", help="Timezone.")
+	argp.add_argument("-o", "--out", type=str, default="./TopDeck_gg.csv", help="Path for output file.")
+	args = argp.parse_args()
+
+	with tqdm(desc="Fetching TopDeck.gg"):
+		start = parse_datetime(args.start, args)
+		end = parse_datetime(args.end, args)
+		events = fetch_TopDeck_gg(start, end)
+
+	card_tally = defaultdict(int)
+	commander_tally = defaultdict(int)
+	total_event_count = len(events)
+	total_round_count = 0
+	total_table_count = 0
+	total_player_count = 0
+	total_entry_count = 0
+	total_decklist_count = 0
+	total_deck_count = 0
+	total_deck_appearance_count = 0  # incremented for any valid deck for each time it is played
+
+	for event in tqdm(events, desc="Tallying"):
+		# calculate which players (id) are in this event and how many rounds they each played
+		rounds_per_player = defaultdict(int)
+		rounds = event.get(ROUNDS) or []
+		total_round_count += len(rounds)
+		for round in rounds:
+			tables = round.get(TABLES) or []
+			for table in tables:
+				if table.get(TABLE) == BYES or table.get(STATUS) != COMPLETED:
+					continue
+				players = table.get(PLAYERS) or []
+				if len(players) > 0:
+					total_table_count += 1
+				for player in players:
+					id = player.get(ID)
+					if id:
+						rounds_per_player[id] += 1
+		total_player_count += len(rounds_per_player)
+
+		# for each deck, tally the card usage of each card
+		standings = event.get(STANDINGS) or []
+		for entry in standings:
+			id = entry.get(ID)
+			round_count = rounds_per_player.get(id, 0)
+			if round_count <= 0:
+				continue
+			total_entry_count += 1
+
+			decklist = entry.get(DECKLIST)
+			if decklist and str(decklist).strip():
+				total_decklist_count += 1
+
+			deck = entry.get(DECK_OBJ)
+			if isinstance(deck, Mapping) and len(deck) > 0:
+				total_deck_count += 1
+			else:
+				continue
+
+			commanders = deck.get(COMMANDERS) or {}
+			mainboard = deck.get(MAINBOARD) or {}
+			if len(mainboard) == 0:
+				continue
+
+			cards = set(commanders.keys()) | set(mainboard.keys())
+			for card in cards:
+				card_tally[card] += round_count
+
+			for commander in commanders:
+				commander_tally[commander] += round_count
+
+			total_deck_appearance_count += round_count
+
+	print(f"Total Events:   {total_event_count   :7}")
+	print(f"Total Rounds:   {total_round_count   :7}  Average, per Event: {total_round_count / max(total_event_count, 1)}")
+	print(f"Total Tables:   {total_table_count   :7}  Average, per Round: {total_table_count / max(total_round_count, 1)}")
+	print(f"Total Players:  {total_player_count  :7}  Average, per Event: {total_player_count / max(total_event_count, 1)}")
+	print(f"# of Decklists: {total_decklist_count:7}")
+	print(f"# of Decks:     {total_deck_count    :7}  / Decklist: {total_deck_count / max(total_decklist_count, 1)}")
+	print(f"Total Deck Appearances: {total_deck_appearance_count:7}  Valid Decks per Table: {total_deck_appearance_count / max(total_table_count, 1)}")
+	print()
+
+	# save as 2 CSV files
+	with tqdm(desc="Saving"):
+		out = Path(args.out)
+		out2 = out.with_name(f"{out.stem}.commanders{out.suffix}")
+		write_tally(out, card_tally, total_deck_appearance_count)
+		write_tally(out2, commander_tally, total_deck_appearance_count)
+		print(f"Output (Cards):    {out}")
+		print(f"Output (Commands): {out2}")
+		print()
