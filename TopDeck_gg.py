@@ -31,7 +31,7 @@ STANDINGS = "standings"   # per Tournament
 COMMANDERS = "Commanders" # per DECK_OBJ property
 MAINBOARD = "Mainboard"   # per DECK_OBJ prperty
 
-def _fetch_TopDeck_gg(start: int, end: int, API_KEY: str|None = None, cache: Path|None = Path(".") / "cache" / "TopDeck_gg") -> tuple[list, bool]:
+def _fetch_TopDeck_gg(start: int, end: int, pmin=16, API_KEY: str|None = None, cache: Path|None = Path(".") / "cache" / "TopDeck_gg") -> tuple[list, bool]:
 	if API_KEY is None:
 		API_KEY = os.environ["TOPDECK_GG_API_KEY"]
 
@@ -48,7 +48,7 @@ def _fetch_TopDeck_gg(start: int, end: int, API_KEY: str|None = None, cache: Pat
 		# "last": 90,
 		"start": start,
 		"end":   end,
-		"participantMin": 16,
+		"participantMin": pmin,
 		"leagues": False,
 		"columns": ["id", "decklist"],  # standings per event
 		"rounds": True,
@@ -95,7 +95,7 @@ def _fetch_TopDeck_gg(start: int, end: int, API_KEY: str|None = None, cache: Pat
 		raise RuntimeError(f"HTTP {err.code} error: {error_body}") from err
 
 # TopDeck.gg API: https://topdeck.gg/docs/tournaments-v2
-def fetch_TopDeck_gg(start: datetime, end: datetime, divvy: int=1, API_KEY: str|None = None, cache = Path(".") / "cache" / "TopDeck_gg") -> list:
+def fetch_TopDeck_gg(start: datetime, end: datetime, divvy=1, pmin=16, API_KEY: str|None = None, epoch_durration=70, cache = Path(".") / "cache" / "TopDeck_gg") -> list:
 	start = int(start.timestamp())
 	end = int(end.timestamp())
 	delta = ceil((end - start) / divvy)
@@ -104,7 +104,7 @@ def fetch_TopDeck_gg(start: datetime, end: datetime, divvy: int=1, API_KEY: str|
 	for t in tqdm(range(start, end, delta), desc="Fetching TopDeck.gg", total=divvy):
 		if req_count >= 5:  # pause
 			while True:  # wait for the next epoch
-				rem = 75.0 - (time() - epoch)  # each epoch is at least 1:15 minutes
+				rem = epoch_durration - (time() - epoch)  # (default) each epoch is at least 1:10 minutes
 				if rem < 0:  break
 				sleep(rem)
 			epoch, req_count = time(), 0  # start a new epoch
@@ -139,14 +139,16 @@ if __name__ == "__main__":
 	argp = ArgumentParser(description="Fetch and Save TopDeck.gg data using the official v2 API")
 	argp.add_argument("-s", "--start", required=True, type=str, help="Start date (and time).")
 	argp.add_argument("-e", "--end", required=True, type=str, help="End date (and time).")
+	argp.add_argument("-o", "--out", required=True, type=str, default="./TopDeck_gg.csv", help="Path for output file.")
 	argp.add_argument("-d", "--divvy", type=int, default=1, help="Divvy a single request into multiple requests")
 	argp.add_argument("-z", "--timezone", type=str, default="America/Los_Angeles", help="Timezone.")
-	argp.add_argument("-o", "--out", type=str, default="./TopDeck_gg.csv", help="Path for output file.")
+	argp.add_argument("-E", "--epoch", type=int, default=70, help="Number of seconds between request batchs.")
+	argp.add_argument("-p", "--participants", type=int, default=16, help="(Inclusive) minimum number of participants per event.")
 	args = argp.parse_args()
 
 	start = parse_datetime(args.start, args)
 	end = parse_datetime(args.end, args)
-	events = fetch_TopDeck_gg(start, end, args.divvy)
+	events = fetch_TopDeck_gg(start, end, args.divvy, pmin=args.participants, epoch_durration=args.epoch)
 
 	card_tally = defaultdict(int)
 	commander_tally = defaultdict(int)
