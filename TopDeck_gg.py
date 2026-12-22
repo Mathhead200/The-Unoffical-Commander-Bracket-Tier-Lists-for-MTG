@@ -7,21 +7,31 @@ from collections.abc import Mapping
 from datetime import datetime
 from dateutil import parser as dateutil_parser  # pip install python-dateutil
 from hashlib import blake2b
-from math import log2, inf
+from math import ceil, inf, log2
 from pathlib import Path
+from time import sleep, time
 from tqdm import tqdm
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo  # pip install tzdata
 
-def parse_datetime(timestr, args):
-	datetime = dateutil_parser.parse(timestr)
-	if datetime.tzinfo is None:
-		datetime = datetime.replace(tzinfo=ZoneInfo(args.timezone))
-	return datetime
+TID = "TID"               # Tournament property
+START_DATE = "startDate"  # Tournament property
+ROUNDS = "rounds"         # per Tournament property
+TABLES = "tables"         # per ROUNDS property
+TABLE = "table"           # per TABLE property, e.g. BYES
+STATUS = "status"         # per TABLE property, e.g. COMPLETED
+BYES = "Byes"             # TABLE.TABLE value
+COMPLETED = "Completed"   # TABLE.STATUS value
+PLAYERS = "players"       # per TABLE property
+ID = "id"                 # per PLAYER property
+DECKLIST = "decklist"     # per STANDINGS property
+DECK_OBJ = "deckObj"      # per STANDINGS property
+STANDINGS = "standings"   # per Tournament
+COMMANDERS = "Commanders" # per DECK_OBJ property
+MAINBOARD = "Mainboard"   # per DECK_OBJ prperty
 
-# TopDeck.gg API: https://topdeck.gg/docs/tournaments-v2
-def fetch_TopDeck_gg(start: datetime, end: datetime, API_KEY: str|None = None, cache = Path(".") / "cache" / "TopDeck_gg"):
+def _fetch_TopDeck_gg(start: int, end: int, API_KEY: str|None = None, cache: Path|None = Path(".") / "cache" / "TopDeck_gg") -> tuple[list, bool]:
 	if API_KEY is None:
 		API_KEY = os.environ["TOPDECK_GG_API_KEY"]
 
@@ -36,9 +46,9 @@ def fetch_TopDeck_gg(start: datetime, end: datetime, API_KEY: str|None = None, c
 		"game": "Magic: The Gathering",
 		"format": "EDH",
 		# "last": 90,
-		"start": int(start.timestamp()),
-		"end":   int(end.timestamp()),
-		"participantMin": 16,
+		"start": start,
+		"end":   end,
+		"participantMin": 8,
 		"leagues": False,
 		"columns": ["id", "decklist"],  # standings per event
 		"rounds": True,
@@ -47,20 +57,21 @@ def fetch_TopDeck_gg(start: datetime, end: datetime, API_KEY: str|None = None, c
 	}
 
 	# Check cache first
-	key = {
-		"method": method,
-		"url": url,
-		"headers": { k: v for k, v in headers.items() if k != "Authorizationvv" },  # sensitive
-		"body": body
-	}
-	hash = blake2b(json.dumps(key, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
-	cache_file = cache / f"{hash}.json"
-	bucket = []
-	if cache_file.exists():
-		bucket = json.loads(cache_file.read_text(encoding="utf-8"))
-		for cached in bucket:
-			if cached["key"] == key:
-				return cached["value"]
+	if cache is not None:
+		key = {
+			"method": method,
+			"url": url,
+			"headers": { k: v for k, v in headers.items() if k != "Authorization" },  # sensitive
+			"body": body
+		}
+		hash = blake2b(json.dumps(key, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+		cache_file = cache / f"{hash}.json"
+		bucket = []
+		if cache_file.exists():
+			bucket = json.loads(cache_file.read_text(encoding="utf-8"))
+			for cached in bucket:
+				if cached["key"] == key:
+					return cached["value"], True
 	
 	# Make an API call.
 	req = Request(url, json.dumps(body).encode("utf-8"), headers, method=method)
@@ -71,16 +82,37 @@ def fetch_TopDeck_gg(start: datetime, end: datetime, API_KEY: str|None = None, c
 				raise RuntimeError(f"HTTP {status} returned from {method} {url}")
 			# res.headers.get(...) or dict(res.getheaders())
 			value = json.loads(res.read().decode("utf-8"))
-			bucket.append({ "key": key, "value": value })
-			# write to temp file then rename so cache update is atomic
-			tmp_file = cache_file.with_suffix(".tmp")
-			with open(tmp_file, "w", encoding="utf-8") as file:
-				json.dump(bucket, file, separators=(",", ":"), ensure_ascii=False)
-			tmp_file.replace(cache_file)
-			return value
+			if cache is not None:
+				bucket.append({ "key": key, "value": value })
+				# write to temp file then rename so cache update is atomic
+				tmp_file = cache_file.with_suffix(".tmp")
+				with open(tmp_file, "w", encoding="utf-8") as file:
+					json.dump(bucket, file, separators=(",", ":"), ensure_ascii=False)
+				tmp_file.replace(cache_file)
+			return value, False
 	except HTTPError as err:
 		error_body = err.read().decode("utf-8", errors="replace")
 		raise RuntimeError(f"HTTP {err.code} error: {error_body}") from err
+
+# TopDeck.gg API: https://topdeck.gg/docs/tournaments-v2
+def fetch_TopDeck_gg(start: datetime, end: datetime, divvy: int=1, API_KEY: str|None = None, cache = Path(".") / "cache" / "TopDeck_gg") -> list:
+	start = int(start.timestamp())
+	end = int(end.timestamp())
+	delta = ceil((end - start) / divvy)
+	events = {}
+	epoch, req_count = time(), 0
+	for t in tqdm(range(start, end, delta), desc="Fetching TopDeck.gg", total=divvy):
+		if req_count >= 5:  # pause
+			while True:  # wait for the next epoch
+				rem = 75.0 - (time() - epoch)  # each epoch is at least 1:15 minutes
+				if rem < 0:  break
+				sleep(rem)
+			epoch, req_count = time(), 0  # start a new epoch
+		# get event data
+		part, cached = _fetch_TopDeck_gg(t, min(t + delta, end), API_KEY=API_KEY, cache=cache)
+		if not cached:  req_count += 1  # did we burn an API call?
+		events.update({ event.get(TID): event for event in part })
+	return sorted(events.values(), key=lambda event: event.get(START_DATE))
 
 def write_tally(out: Path, tally: Mapping, total: int):
 	if total == 0:
@@ -97,33 +129,24 @@ def write_tally(out: Path, tally: Mapping, total: int):
 			else:            expected = -1 / (3 * log2(1 - freq))
 			writer.writerow([card, count, freq, expected])
 
-TID = "TID"               # Tournament ID
-ROUNDS = "rounds"         # per Tournament property
-TABLES = "tables"         # per ROUNDS property
-TABLE = "table"           # per TABLE property, e.g. BYES
-STATUS = "status"         # per TABLE property, e.g. COMPLETED
-BYES = "Byes"             # TABLE.TABLE value
-COMPLETED = "Completed"   # TABLE.STATUS value
-PLAYERS = "players"       # per TABLE property
-ID = "id"                 # per PLAYER property
-DECKLIST = "decklist"     # per STANDINGS property
-DECK_OBJ = "deckObj"      # per STANDINGS property
-STANDINGS = "standings"   # per Tournament
-COMMANDERS = "Commanders" # per DECK_OBJ property
-MAINBOARD = "Mainboard"   # per DECK_OBJ prperty
+def parse_datetime(timestr, args):
+	datetime = dateutil_parser.parse(timestr)
+	if datetime.tzinfo is None:
+		datetime = datetime.replace(tzinfo=ZoneInfo(args.timezone))
+	return datetime
 
 if __name__ == "__main__":
 	argp = ArgumentParser(description="Fetch and Save TopDeck.gg data using the official v2 API")
 	argp.add_argument("-s", "--start", required=True, type=str, help="Start date (and time).")
 	argp.add_argument("-e", "--end", required=True, type=str, help="End date (and time).")
+	argp.add_argument("-d", "--divvy", type=int, default=1, help="Divvy a single request into multiple requests")
 	argp.add_argument("-z", "--timezone", type=str, default="America/Los_Angeles", help="Timezone.")
 	argp.add_argument("-o", "--out", type=str, default="./TopDeck_gg.csv", help="Path for output file.")
 	args = argp.parse_args()
 
-	with tqdm(desc="Fetching TopDeck.gg"):
-		start = parse_datetime(args.start, args)
-		end = parse_datetime(args.end, args)
-		events = fetch_TopDeck_gg(start, end)
+	start = parse_datetime(args.start, args)
+	end = parse_datetime(args.end, args)
+	events = fetch_TopDeck_gg(start, end, args.divvy)
 
 	card_tally = defaultdict(int)
 	commander_tally = defaultdict(int)
