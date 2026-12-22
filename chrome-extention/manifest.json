@@ -1,0 +1,29 @@
+{
+	"manifest_version": 3,
+	"name": "Unofficial Commander Bracket Tier List",
+	"version": "0.0.0",
+	"description": "",
+	"permissions": ["storage"],
+	"host_permissions": ["https://scryfall.com/*", "https://archidekt.com/*"],
+	"web_accessible_resources": [
+		{
+			"resources": ["tierlist.json"],
+			"matches": ["https://scryfall.com/*", "https://archidekt.com/*"]
+		}
+	],
+	"content_scripts": [
+		{
+			"matches": ["https://scryfall.com/advanced"],
+			"js": ["scryfall_advanced.js"],
+			"run_at": "document_end"
+		}, {
+			"matches": ["https://scryfall.com/search?*"],
+			"js": ["scryfall_search.js"],
+			"run_at": "document_end"
+		}, {
+			"matches": ["https://archidekt.com/decks/*/*"],
+			"js": ["archidekt.js"],
+			"run_at": "document_end"
+		}
+	]
+}
