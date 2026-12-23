@@ -1,21 +1,34 @@
-
-UBRACKET = "ubracket";
-UBRACKET_ONLY = "ubracket_only"
+const LOGO_PATH = "logo-u.svg";
+const UBRACKET_ID = "ubracket";
+const UBRACKET_ONLY_ID = "ubracket_only"
 
 // build <div.form-row> for a new "Bracket" advanced option
 const row = document.createElement("div");
 row.classList.add("form-row");
 {	const label = document.createElement("label");
-	label.classList.add("form-row-label");
-	label.setAttribute("for", UBRACKET);
+	label.classList.add("form-row-label", "short");
+	label.setAttribute("for", UBRACKET_ID);
 	row.append(label);
-	{	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-		svg.setAttribute("focusable", "false");
-		svg.setAttribute("aria-hidden", "true");
-		// TODO: width?, height?, viewBox
-		label.append(svg);
-		{	// TODO: ...
-		}
+	{
+		const placeholder = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+		placeholder.setAttribute("focusable", "false");
+		placeholder.setAttribute("aria-hidden", "true");
+		placeholder.setAttribute("viewbox", "0 0 1080 1080");
+		placeholder.setAttribute("width", "1080");
+		placeholder.setAttribute("height", "1080");
+		label.append(placeholder);
+		(async () => {
+			let res = await fetch(chrome.runtime.getURL(LOGO_PATH));
+			return await res.text();
+		})().then(text => {
+			const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+			svg.setAttribute("focusable", "false");
+			svg.setAttribute("aria-hidden", "true");
+			// svg.querySelectorAll("[fill]").forEach(ele => ele.removeAttribute("fill"));
+			placeholder.replaceWith(svg);
+		}).catch(ex => {
+			console.error(ex);
+		});
 	}
 	label.append("Bracket");
 }
@@ -27,8 +40,8 @@ row.classList.add("form-row");
 		content.append(band);
 		{	const select = document.createElement("select");
 			select.classList.add("form-input");
-			select.name = UBRACKET;
-			select.id = UBRACKET;
+			select.name = UBRACKET_ID;
+			select.id = UBRACKET_ID;
 			band.append(select);
 			{	const option = document.createElement("option");
 				option.value = "";
@@ -80,8 +93,8 @@ row.classList.add("form-row");
 			band.append(label);
 			{	const checkbox = document.createElement("input");
 				checkbox.type = "checkbox";
-				checkbox.name = UBRACKET_ONLY;
-				checkbox.id = UBRACKET_ONLY;
+				checkbox.name = UBRACKET_ONLY_ID;
+				checkbox.id = UBRACKET_ONLY_ID;
 				label.append(checkbox);
 			}
 			label.append("Only");
@@ -101,16 +114,23 @@ row.classList.add("form-row");
 
 // add event listeners to store user selection into session storage.
 // GET variables are striped by an HTTP 3xx redirect.
+const ubracket = document.getElementById(UBRACKET_ID);
+const ubracketOnly = document.getElementById(UBRACKET_ONLY_ID);
+
 sessionStorage.clear();
-document.getElementById(UBRACKET).addEventListener("change", event => {
-	if (event.currentTarget.value)
-		sessionStorage.setItem(UBRACKET, event.currentTarget.value);
+
+ubracket?.addEventListener("change", event => {
+	if (ubracket.value)
+		sessionStorage.setItem(UBRACKET_ID, ubracket.value);
 	else
-		sessionStorage.removeItem(UBRACKET);
+		sessionStorage.removeItem(UBRACKET_ID);
+	// ubracketOnly.disabled = (ubracket.value == "0");  // bracket 0 has no need for the "Only" option.
+	// TODO: Need to add some csutom style because scryfall desn't have a good default UI/UX for disabled checkboxes.
 });
-document.getElementById(UBRACKET_ONLY).addEventListener("change", event => {
+
+ubracketOnly?.addEventListener("change", event => {
 	if (event.currentTarget.checked)
-		sessionStorage.setItem(UBRACKET_ONLY, event.currentTarget.checked);
+		sessionStorage.setItem(UBRACKET_ONLY_ID, ubracketOnly.checked);
 	else
-		sessionStorage.removeItem(UBRACKET_ONLY);
+		sessionStorage.removeItem(UBRACKET_ONLY_ID);
 });

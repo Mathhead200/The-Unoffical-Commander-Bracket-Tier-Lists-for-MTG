@@ -1,13 +1,14 @@
 {
 	"manifest_version": 3,
 	"name": "Unofficial Commander Bracket Tier List",
-	"version": "0.0.0",
-	"description": "",
-	"permissions": ["storage"],
-	"host_permissions": ["https://scryfall.com/*", "https://archidekt.com/*"],
+	"version": "1.0",
+	"description": "Adds an Unofficial Bracket filtering option to Scryfall's advacned search page.",
+	"icons": {
+		"128": "logo128.png"
+	},
 	"web_accessible_resources": [
 		{
-			"resources": ["tierlist.json"],
+			"resources": ["logo-u.svg", "tierlist.json", "tierlist.1.json"],
 			"matches": ["https://scryfall.com/*", "https://archidekt.com/*"]
 		}
 	],

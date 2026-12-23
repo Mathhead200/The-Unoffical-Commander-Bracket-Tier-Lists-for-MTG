@@ -20,40 +20,54 @@ if __name__ == "__main__":
 	N = len(args.expected)
 	if I != 1 and I != N:
 		argp.error(f"Must have either one input file, or an input file for each tier: {I} != 1, {N}")
-
-	tierlist = defaultdict(lambda: inf)  # name -> tier
+	
+	class Tier:
+		def __init__(self, index=1, expected=inf):
+			self.index = index
+			self.expected = expected
+	
+	tierlist = defaultdict(Tier)  # name -> tier
 	input = None
 
 	for i in tqdm(range(N), desc="Reading CSV(s)", total=N):
-		n = args.expected[i]
+		n = args.expected[i]  # threshold
+		index = len(args.expected) + 1 - i  # index, e.g. bracket 5 -> 5, etc.
 		if I == 1:
-			input = args.inputs[0]
+			input = args.inputs[0]  # sae file for all tiers
 		elif args.inputs[i] != "*":
-			input = args.inputs[i]
+			input = args.inputs[i]  # read from parallel input files for different tiers
 		# else: leave input unchanged
 		
 		with open(input, mode="r", newline="", encoding="utf-8") as file:
 			reader = csv.DictReader(file)
 			for row in reader:
-				name = row["name"]
-				if args.bracket_1:
-					tierlist[name] = inf
-				if float(row["expected"]) > n and n >= 0:
-					continue
-				tierlist[name] = min(tierlist[name], n)
+				name = row["name"]  # card name
+				expected = float(row["expected"])  # expected for this card in this input
+				tier = tierlist[name]  # use defaultdict to record all seen cards for an explicit bracket 1
+				tier.expected = min(expected, tier.expected) # use the closest expected they had to getting tiered
+				if expected > n:
+					continue  # this card is past the threshhold for this bracket
+				if tier.index > 1:
+					continue  # this card was already tiered previously
+				tier.index = index  # tier this card
+				tier.expected = expected
 
-	GC_N = -1
+	# explicit game changers tier
+	index = len(args.expected) + 2
 	with open(args.game_changers, "r", encoding="utf-8") as file:
 		for line in file:
 			name = line.strip()
 			if len(name) == 0:
 				continue
-			tierlist[name] = GC_N
+			tierlist[name] = Tier(index, -1)
 
-	tiers = { n: len(args.expected) + 1 - i for i, n in enumerate(args.expected) }
-	tiers[GC_N] = len(args.expected) + 2
-	tiers[inf] = 1
-	tierlist = { name: tiers[n] for name, n in sorted(tierlist.items(), key=lambda item: item[1]) }
+	# remove explicit bracket 1, maybe
+	if not args.bracket_1:
+		tierlist = { name: tier for name, tier in tierlist.items() if tier.index > 1 }
 
+	# sort by tier
+	tierlist = { name: tier.index for name, tier in sorted(tierlist.items(), key=lambda item: (-item[1].index, item[1].expected)) }
+
+	# output
 	with open(args.output, mode="w", encoding="utf-8") as file:
 		json.dump(tierlist, file, separators=(",", ":"))
