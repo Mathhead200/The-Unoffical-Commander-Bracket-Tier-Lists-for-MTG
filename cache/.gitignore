@@ -1,0 +1,9 @@
+# Ignore everything in this directory and all subdirectories
+*
+
+# Allow Git to look inside subdirectories
+!*/
+
+# Except this file
+!.gitignore
+!.gitkeep
