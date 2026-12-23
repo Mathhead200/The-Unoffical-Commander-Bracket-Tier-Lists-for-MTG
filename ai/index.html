@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unofficial Commander Bracket Tier List</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #181c26;
+      --surface-2: #222736;
+      --border: #2e3447;
+      --text: #e6e9f2;
+      --muted: #9aa3b8;
+      --accent: #7c9cff;
+      --accent-hover: #99b2ff;
+      --t6: #ff5c77; /* Ubers / Game Changers */
+      --t5: #ff9f43; /* OU */
+      --t4: #feca57; /* UU */
+      --t3: #54a0ff; /* NU */
+      --t2: #1dd1a1; /* PU */
+      --t1: #8395a7; /* ZU */
+      --nav-h: 64px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    /* Sticky Top Bar */
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      height: var(--nav-h);
+      background: rgba(15, 17, 23, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1.5rem;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 1rem;
+    }
+    .brand img {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      object-fit: cover;
+    }
+    nav.topnav {
+      display: flex;
+      gap: 0.25rem;
+      align-items: center;
+    }
+    nav.topnav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.92rem;
+      font-weight: 500;
+      padding: 0.45rem 0.85rem;
+      border-radius: 8px;
+      transition: color 0.15s, background 0.15s;
+    }
+    nav.topnav a:hover {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 5rem;
+    }
+    section {
+      padding-top: calc(var(--nav-h) + 1rem);
+      margin-top: calc(-1 * var(--nav-h));
+      margin-bottom: 4.5rem;
+    }
+    h1 { font-size: clamp(1.8rem, 3.5vw, 2.6rem); margin: 0 0 0.75rem; line-height: 1.2; }
+    h2 {
+      font-size: 1.6rem;
+      margin: 0 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    p { color: var(--muted); max-width: 72ch; }
+
+    /* Cards / Boxes */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    /* Bracket Summary Table */
+    .table-wrap { overflow-x: auto; margin-top: 1.25rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 0.65rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { color: var(--text); font-weight: 600; background: var(--surface-2); }
+    td { color: var(--muted); }
+    .badge {
+      display: inline-block;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #0f1117;
+    }
+    .b-6 { background: var(--t6); }
+    .b-5 { background: var(--t5); }
+    .b-4 { background: var(--t4); }
+    .b-3 { background: var(--t3); }
+    .b-2 { background: var(--t2); }
+    .b-1 { background: var(--t1); }
+
+    /* Explorer Controls */
+    .explorer-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .segmented {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .segmented button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 0.4rem 0.85rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .segmented button.active {
+      background: var(--accent);
+      color: #0f1117;
+    }
+    input[type="search"] {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.5rem 0.85rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      min-width: 220px;
+      flex: 1;
+    }
+    .ci-filters {
+      display: flex;
+      gap: 0.35rem;
+      align-items: center;
+    }
+    .ci-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+    .ci-btn.active {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #0f1117;
+    }
+
+    /* Tier Tabs */
+    .tier-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-bottom: 1.25rem;
+    }
+    .tier-tab {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.45rem 0.9rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .tier-tab.active {
+      border-color: var(--accent);
+      background: var(--surface-2);
+    }
+
+    /* Card Grid */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 1rem;
+    }
+    .mtg-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.12s, border-color 0.12s;
+      text-decoration: none;
+      color: inherit;
+    }
+    .mtg-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+    .mtg-card img {
+      width: 100%;
+      aspect-ratio: 488 / 680;
+      object-fit: cover;
+      background: var(--surface-2);
+      display: block;
+    }
+    .mtg-card-info {
+      padding: 0.6rem 0.7rem;
+      font-size: 0.82rem;
+    }
+    .mtg-card-name {
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.25rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mtg-card-stats {
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-line {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-bottom: 1rem;
+    }
+    #scroll-sentinel {
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 1.5rem;
+    }
+
+    /* Extension CTA */
+    .btn {
+      display: inline-block;
+      background: var(--accent);
+      color: #0f1117;
+      text-decoration: none;
+      font-weight: 700;
+      padding: 0.6rem 1.15rem;
+      border-radius: 8px;
+      margin-top: 0.75rem;
+    }
+    .btn:hover { background: var(--accent-hover); }
+
+    code {
+      background: var(--surface-2);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-size: 0.9em;
+      color: var(--text);
+    }
+
+    @media (max-width: 680px) {
+      header.topbar { padding: 0 1rem; }
+      .brand span { display: none; }
+      nav.topnav a { padding: 0.35rem 0.55rem; font-size: 0.82rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sticky Top Bar -->
+  <header class="topbar">
+    <a class="brand" href="#overview">
+      <img src="../logos/logo400.png" alt="Logo" />
+      <span>Unofficial Commander Bracket Tier List</span>
+    </a>
+    <nav class="topnav">
+      <a href="#overview">Overview</a>
+      <a href="#tier-lists">Tier Lists</a>
+      <a href="#extension">Browser Extension</a>
+      <a href="#methodology">Methodology</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 1. Overview (Abstract / Motivation) -->
+    <section id="overview">
+      <h1>Unofficial Commander Bracket Tier List</h1>
+      <p>
+        A data-driven, Smogon-style tiering system for Magic: The Gathering Commander.
+        Instead of subjective vibes, brackets are defined by how often you are statistically
+        expected to see a card in an opponent's deck across four-player matches.
+      </p>
+      <div class="panel table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tier</th>
+              <th>Threshold ($n$ games)</th>
+              <th>Usage Rate ($f$)</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge b-6">cEDH (Ubers)</span></td>
+              <td>Game Changers</td>
+              <td>—</td>
+              <td>Bracket 5 + all Game Changers allowed. Vintage-esque.</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-5">Bracket 5 (OU)</span></td>
+              <td>$n \le 5$</td>
+              <td>$f \ge 4.52\%$</td>
+              <td>50% chance to see at least one copy per 5-game night. Meta-defining.</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-4">Bracket 4 (UU)</span></td>
+              <td>$n \le 15$</td>
+              <td>$f \ge 1.53\%$</td>
+              <td>50% chance to see per 3 events (20.6% per single 5-game night).</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-3">Bracket 3 (NU)</span></td>
+              <td>$n \le 65$</td>
+              <td>$f \ge 0.355\%$</td>
+              <td>50% chance to see per 13-week season (5.19% per night). Balanced.</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-2">Bracket 2 (PU)</span></td>
+              <td>$n \le 260$</td>
+              <td>$f \ge 0.0888\%$</td>
+              <td>50% chance to see per year (1.32% per night). Casual.</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-1">Bracket 1 (ZU)</span></td>
+              <td>$n > 260$</td>
+              <td>$f < 0.0888\%$</td>
+              <td>Everything else seen in the event database (lazy-loaded).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. Tier Lists Explorer -->
+    <section id="tier-lists">
+      <h2>Tier Lists</h2>
+      <div class="explorer-controls">
+        <div class="segmented" role="tablist" aria-label="Dataset">
+          <button id="btn-commanders" class="active" type="button">Commanders</button>
+          <button id="btn-cards" type="button">All Cards</button>
+        </div>
+        <input id="search-input" type="search" placeholder="Search card name..." />
+        <div class="ci-filters" aria-label="Color Identity Filter">
+          <button class="ci-btn" data-ci="W" title="White">W</button>
+          <button class="ci-btn" data-ci="U" title="Blue">U</button>
+          <button class="ci-btn" data-ci="B" title="Black">B</button>
+          <button class="ci-btn" data-ci="R" title="Red">R</button>
+          <button class="ci-btn" data-ci="G" title="Green">G</button>
+          <button class="ci-btn" data-ci="C" title="Colorless">C</button>
+        </div>
+      </div>
+
+      <div class="tier-tabs" id="tier-tabs">
+        <button class="tier-tab active" data-tier="5"><span class="badge b-5">5</span> OU</button>
+        <button class="tier-tab" data-tier="4"><span class="badge b-4">4</span> UU</button>
+        <button class="tier-tab" data-tier="3"><span class="badge b-3">3</span> NU</button>
+        <button class="tier-tab" data-tier="2"><span class="badge b-2">2</span> PU</button>
+        <button class="tier-tab" data-tier="6"><span class="badge b-6">6</span> Ubers</button>
+        <button class="tier-tab" data-tier="1"><span class="badge b-1">1</span> ZU (Lazy)</button>
+      </div>
+
+      <div class="status-line" id="status-line">Loading tier data…</div>
+      <div class="card-grid" id="card-grid"></div>
+      <div id="scroll-sentinel"></div>
+    </section>
+
+    <!-- 3. Browser Extension -->
+    <section id="extension">
+      <h2>Browser Extension</h2>
+      <div class="panel">
+        <p>
+          The companion Chrome extension overlays these bracket ratings directly onto
+          Scryfall and Archidekt so you can evaluate decklists at a glance while brewing.
+        </p>
+        <p>
+          <strong>Status:</strong> In development / Early Access. While the Chrome Web Store
+          listing is being finalized, you can grab the latest unpacked build or follow updates on GitHub.
+        </p>
+        <a class="btn" href="https://github.com/" target="_blank" rel="noopener">Early Access on GitHub</a>
+      </div>
+    </section>
+
+    <!-- 4. Methodology -->
+    <section id="methodology">
+      <h2>Methodology</h2>
+      <div class="panel">
+        <p>
+          Tournament data is gathered via the official TopDeck.gg v2 API (<code>TopDeck_gg.py</code>)
+          and processed into tier thresholds using <code>tier.py</code>:
+        </p>
+        <ul>
+          <li><strong>OU &amp; UU (Brackets 5 &amp; 4):</strong> 16+ player events over the previous 3 months, updated quarterly.</li>
+          <li><strong>NU &amp; PU (Brackets 3 &amp; 2):</strong> 8+ player events over the previous 3 years, updated annually.</li>
+          <li><strong>Formula:</strong> Solving $p = 1 - (1 - f)^{3n} = 0.50$ gives $n = -1 / (3 \log_2(1 - f))$, the expected number of four-player games to reach a 50% chance of seeing a card at least once in an opponent's deck.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DATA_FILES = {
+      commanders: "commanders.enriched.json",
+      commanders_bracket1: "commanders.bracket1.enriched.json",
+      cards: "cards.enriched.json",
+      bracket1: "bracket1.enriched.json",
+    };
+
+    const BATCH_SIZE = 48;
+    const cache = {};
+    let state = {
+      dataset: "commanders", // Commanders is the default main view
+      tier: 5,
+      search: "",
+      colors: new Set(),
+      filtered: [],
+      renderedCount: 0,
+    };
+
+    const gridEl = document.getElementById("card-grid");
+    const statusEl = document.getElementById("status-line");
+    const sentinelEl = document.getElementById("scroll-sentinel");
+    const searchEl = document.getElementById("search-input");
+
+    async function loadDataset(key) {
+      if (cache[key]) return cache[key];
+      statusEl.textContent = `Loading ${key} data…`;
+      const res = await fetch(DATA_FILES[key]);
+      if (!res.ok) throw new Error(`Could not load ${DATA_FILES[key]} (HTTP ${res.status})`);
+      const data = await res.json();
+      cache[key] = Object.entries(data).map(([name, info]) => ({ name, ...info }));
+      return cache[key];
+    }
+
+    function matchesColor(cardCI) {
+      if (state.colors.size === 0) return true;
+      const ci = cardCI || [];
+      if (state.colors.has("C")) return ci.length === 0;
+      return [...state.colors].every(c => ci.includes(c));
+    }
+
+    async function render() {
+      const targetKey =
+        state.tier === 1
+          ? state.dataset === "commanders"
+            ? "commanders_bracket1"
+            : "bracket1"
+          : state.dataset;
+
+      let rows;
+      try {
+        rows = await loadDataset(targetKey);
+      } catch (err) {
+        gridEl.innerHTML = "";
+        statusEl.textContent = err.message + " — run enrich_json.py to generate this file.";
+        return;
+      }
+
+      const q = state.search.trim().toLowerCase();
+      state.filtered = rows.filter(c =>
+        c.tier === state.tier &&
+        (!q || c.name.toLowerCase().includes(q)) &&
+        matchesColor(c.ci)
+      );
+
+      // Sort by expected games ascending (most played first)
+      state.filtered.sort((a, b) => (a.expected ?? Infinity) - (b.expected ?? Infinity));
+
+      gridEl.innerHTML = "";
+      state.renderedCount = 0;
+      statusEl.textContent = `Showing ${state.filtered.length.toLocaleString()} cards in Bracket ${state.tier} (${targetKey}).`;
+      appendBatch();
+    }
+
+    function appendBatch() {
+      const slice = state.filtered.slice(state.renderedCount, state.renderedCount + BATCH_SIZE);
+      if (slice.length === 0) {
+        sentinelEl.textContent = state.filtered.length > 0 ? "End of list." : "";
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      for (const c of slice) {
+        const a = document.createElement("a");
+        a.className = "mtg-card";
+        a.href = c.url || `https://scryfall.com/search?q=!"${encodeURIComponent(c.name)}"`;
+        a.target = "_blank";
+        a.rel = "noopener";
+
+        const img = document.createElement("img");
+        img.loading = "lazy";
+        img.decoding = "async";
+        img.alt = c.name;
+        img.src = c.img || `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(c.name)}&format=image&version=normal`;
+
+        const info = document.createElement("div");
+        info.className = "mtg-card-info";
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "mtg-card-name";
+        nameEl.textContent = c.name;
+        nameEl.title = c.name;
+
+        const statsEl = document.createElement("div");
+        statsEl.className = "mtg-card-stats";
+        const usageStr = c.usage != null ? `${(c.usage * 100).toFixed(2)}%` : "—";
+        const expStr = c.expected != null ? `n=${c.expected}` : "—";
+        statsEl.innerHTML = `<span>${usageStr}</span><span>${expStr}</span>`;
+
+        info.append(nameEl, statsEl);
+        a.append(img, info);
+        frag.appendChild(a);
+      }
+
+      gridEl.appendChild(frag);
+      state.renderedCount += slice.length;
+      sentinelEl.textContent =
+        state.renderedCount < state.filtered.length
+          ? `Loaded ${state.renderedCount} / ${state.filtered.length} — scroll for more…`
+          : "End of list.";
+    }
+
+    // Infinite scroll via IntersectionObserver
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting) && state.renderedCount < state.filtered.length) {
+        appendBatch();
+      }
+    }, { rootMargin: "300px" });
+    observer.observe(sentinelEl);
+
+    // Wire up controls
+    document.getElementById("btn-commanders").addEventListener("click", (e) => {
+      state.dataset = "commanders";
+      e.target.classList.add("active");
+      document.getElementById("btn-cards").classList.remove("active");
+      render();
+    });
+    document.getElementById("btn-cards").addEventListener("click", (e) => {
+      state.dataset = "cards";
+      e.target.classList.add("active");
+      document.getElementById("btn-commanders").classList.remove("active");
+      render();
+    });
+    document.querySelectorAll(".tier-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tier-tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.tier = Number(btn.dataset.tier);
+        render();
+      });
+    });
+    document.querySelectorAll(".ci-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const ci = btn.dataset.ci;
+        if (state.colors.has(ci)) {
+          state.colors.delete(ci);
+          btn.classList.remove("active");
+        } else {
+          state.colors.add(ci);
+          btn.classList.add("active");
+        }
+        render();
+      });
+    });
+    searchEl.addEventListener("input", () => {
+      state.search = searchEl.value;
+      render();
+    });
+
+    // Initial load
+    render();
+  </script>
+</body>
+</html>

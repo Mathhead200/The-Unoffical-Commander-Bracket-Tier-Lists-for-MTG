@@ -14,6 +14,7 @@ if __name__ == "__main__":
 	argp.add_argument("-n", "--expected", nargs="+", type=float, default=[5, 15, 65, 260], help="Tier list definitons: (list) The maximum number of four-player matches needed to reach the 50%% threshhold.")
 	argp.add_argument("-g", "--game-changers", dest="game_changers", type=str, default="game_changers.txt", help="Plaintext Game changers list")
 	argp.add_argument("-1", "--bracket-1", dest="bracket_1", action="store_true", help="Include explicit bracket 1 as all cards seen in event database")
+	argp.add_argument("-F", "--dont-force-game-changers", dest="dont_force_game_changers", action="store_true", help="Only add game changers when the are in the CSV.")
 	args = argp.parse_args()
 
 	I = len(args.inputs)
@@ -59,7 +60,9 @@ if __name__ == "__main__":
 			name = line.strip()
 			if len(name) == 0:
 				continue
-			tierlist[name] = Tier(index, -1)
+			if args.dont_force_game_changers and name not in tierlist:
+				continue
+			tierlist[name] = Tier(6, -1)
 
 	# remove explicit bracket 1, maybe
 	if not args.bracket_1:
