@@ -4,11 +4,201 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title> Unofficial Commander Bracket Tier List </title>
+	<link rel="stylesheet" href="style.css">
+	<script src="script.js" defer></script>
 </head>
 <body>
-	<h1> Under development. </h1>
-	<p> (Temporary AI generated <a href="ai">home page</a>) </p>
-	<p> Check out my soon to be released Unofficial Commander Bracket Tier List Chrome extension: comming soon. </p>
-	<p> Go to <a href="https://github.com/Mathhead200/The-Unoffical-Commander-Bracket-Tier-Lists-for-MTG">the GitHub</a> for more details. </p>
+	 <!-- Sticky Top Bar -->
+	<header class="topbar">
+		<a class="brand" href=".">
+			<img src="logos/logo400.png" alt="U" />
+			<span>Unofficial Commander Bracket Tier List</span>
+		</a>
+		<nav class="topnav">
+			<a href="#overview">Overview</a>
+			<a href="#cards">Cards</a>
+			<a href="#extension">Browser Extension</a>
+			<a href="#methodology">Methodology</a>
+		</nav>
+	</header>
+
+	<main>
+		<!-- 1. Overview (Abstract / Motivation) -->
+		<section id="overview">
+			<h1> Unofficial Commander Bracket Tier List </h1>
+			<p>
+				A data-driven, Smogon-style bracket system for Magic: the Gather Commander.
+				Brackets are defined by how often you are statistically expected to see a card
+				in an opponent's decklist across four-player matches.
+			</p>
+		<div class="panel table-wrap">
+			<table>
+				<thead>
+					<tr>
+						<th> Tier </th>
+						<th> Play Style </th>
+						<th> Includes </th>
+						<th> Median Frequency </th>
+						<th> Description </th>
+						<th> Updates </th>
+						<th> Threshold </th>
+						<th> Usage </th>
+						<th> Freq. / Event </th>
+						<th> Event Size </th>
+						<th> Date Range </th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr>
+						<td> <span class="badge b-6">cEDH</span> </td>
+						<td> Vintage </td>
+						<td> Game Changers </td>
+						<td> -- </td>
+						<td> Typical event-level commander </td>
+						<td> Wizards </td>
+						<td> -- </td>
+						<td> -- </td>
+						<td> -- </td>
+						<td> -- </td>
+						<td> -- </td>
+					</tr>
+					<tr>
+						<td> <span class="badge b-5">B5</span> </td>
+						<td> Competative </td>
+						<td> Staples </td>
+						<td> Once per event </td>
+						<td> Removes game changers for balance </td>
+						<td> Quarterly </td>
+						<td> 5 </td>
+						<td> 4.52% </td>
+						<td> 50% </td>
+						<td> 16 players </td>
+						<td> 3 months </td>
+					</tr>
+					<tr>
+						<td> <span class="badge b-4">B4</span> </td>
+						<td> Competative </td>
+						<td> Fringe </td>
+						<td> Once per three events </td>
+						<td> Removes the most overplayed cards </td>
+						<td> Quarterly </td>
+						<td> 15 </td>
+						<td> 1.53% </td>
+						<td> 20.6% </td>
+						<td> 16 Players </td>
+						<td> 3 Months </td>
+					</tr>
+					<tr>
+						<td> <span class="badge b-3">B3</span> </td>
+						<td> Balanced </td>
+						<td> Playables </td>
+						<td> Once per season </td>
+						<td> No meta cards </td>
+						<td> Annually </td>
+						<td> 65 </td>
+						<td> 0.355% </td>
+						<td> 5.19% </td>
+						<td> 8 Players </td>
+						<td> 3 Years </td>
+					</tr>
+					<tr>
+						<td> <span class="badge b-2">B2</span> </td>
+						<td> Casual </td>
+						<td> Jank </td>
+						<td> Once per year </td>
+						<td> No cards with any significant event data </td>
+						<td> Annually </td>
+						<td> 260 </td>
+						<td> 0.0888% </td>
+						<td> 1.32% </td>
+						<td> 8 Player </td>
+						<td> 3 Years </td>
+					</tr>
+					<tr>
+						<td> <span class="badge b-1">B1</span> </td>
+						<td> Experimental </td>
+						<td> Bulk </td>
+						<td> -- </td>
+						<td> Everything else </td>
+						<td> Annually </td>
+						<td> -- </td>
+						<td> -- </td>
+						<td> -- </td>
+						<td> 8 Player </td>
+						<td> 3 Years </td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+		</section>
+
+		<!-- 2. Tier Lists Explorer -->
+		<section id="cards">
+			<h2>Tier Lists</h2>
+			<div class="explorer-controls">
+				<div class="segmented" role="tablist" aria-label="Dataset">
+					<button id="btn-commanders" class="active" type="button">Commanders</button>
+					<button id="btn-cards" type="button">All Cards</button>
+				</div>
+				<input id="search-input" type="search" placeholder="Search card name..." />
+				<div class="ci-filters" aria-label="Color Identity Filter">
+					<button class="ci-btn" data-ci="W" title="White">W</button>
+					<button class="ci-btn" data-ci="U" title="Blue">U</button>
+					<button class="ci-btn" data-ci="B" title="Black">B</button>
+					<button class="ci-btn" data-ci="R" title="Red">R</button>
+					<button class="ci-btn" data-ci="G" title="Green">G</button>
+					<button class="ci-btn" data-ci="C" title="Colorless">C</button>
+				</div>
+			</div>
+
+			<div class="tier-tabs" id="tier-tabs">
+				<button class="tier-tab" data-tier="6"><span class="badge b-6">B6</span> Game Changers </button>
+				<button class="tier-tab active" data-tier="5"><span class="badge b-5">B5</span> Bracket 5 </button>
+				<button class="tier-tab" data-tier="4"><span class="badge b-4">B4</span> Bracket 4 </button>
+				<button class="tier-tab" data-tier="3"><span class="badge b-3">B3</span> Bracket 3 </button>
+				<button class="tier-tab" data-tier="2"><span class="badge b-2">B2</span> Bracket 2 </button>
+				<button class="tier-tab" data-tier="1"><span class="badge b-1">B1</span> Bracket 1 </button>
+			</div>
+
+			<div class="status-line" id="status-line">Loading tier data…</div>
+			<div class="card-grid" id="card-grid"></div>
+			<div id="scroll-sentinel"></div>
+		</section>
+
+		<!-- 3. Browser Extension -->
+		<section id="extension">
+			<h2>Browser Extension</h2>
+			<div class="panel">
+				<p>
+					The companion Chrome extension overlays these bracket ratings directly onto
+					Scryfall and Archidekt so you can evaluate decklists at a glance while brewing.
+				</p>
+				<p>
+					<strong>Status:</strong> In development / Early Access. While the Chrome Web Store
+					listing is being finalized, you can grab the latest unpacked build or follow updates on GitHub.
+				</p>
+				<a class="btn" href="https://github.com/Mathhead200/The-Unoffical-Commander-Bracket-Tier-Lists-for-MTG" target="_blank" rel="noopener">Early Access on GitHub</a>
+			</div>
+		</section>
+
+		<!-- 4. Methodology -->
+		<section id="methodology">
+			<h2> Methodology </h2>
+			<div class="panel">
+				<p>
+					Tournament data is gathered via the official TopDeck.gg v2 API
+					(<a href="https://github.com/Mathhead200/The-Unoffical-Commander-Bracket-Tier-Lists-for-MTG/blob/main/TopDeck_gg.py" target="_blank"><code>TopDeck_gg.py</code></a>)
+					and processed into tier thresholds using
+					<a href="https://github.com/Mathhead200/The-Unoffical-Commander-Bracket-Tier-Lists-for-MTG/blob/main/tier.py" target="_blank"><code>tier.py</code></a>:
+				</p>
+				<ul>
+					<li> <strong>B5 &amp; BB4 (Brackets 5 &amp; 4):</strong> 16+ player events over the previous 3 months, updated quarterly. </li>
+					<li> <strong>B3 &amp; B2 (Brackets 3 &amp; 2):</strong> 8+ player events over the previous 3 years, updated annually. </li>
+					<li> <strong>Formula:</strong> Solving <code>p = 1 - (1 - f)^(3n) = 0.50</code> gives <code>n = -1 / (3 * log2(1 - f))</code>,
+						the expected number of four-player games to reach a 50% chance of seeing a card at least once in an opponent's deck. </li>
+				</ul>
+			</div>
+		</section>
+	</main>
 </body>
 </html>
